@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Sperling's Iconic Memory Experiment - Full Report</title>
+  <script src="dist/jspsych.js"></script>
+  <script src="dist/plugin-html-keyboard-response.js"></script>
+  <script src="dist/plugin-survey-text.js"></script>
+  <link rel="stylesheet" href="dist/jspsych.css">
+  <style>
+    .letter-grid {
+      display: inline-block;
+      font-family: 'Courier New', Courier, monospace;
+      font-size: 64px;
+      font-weight: bold;
+      letter-spacing: 32px;
+      line-height: 1.6;
+      text-align: center;
+      user-select: none;
+    }
+    .fixation {
+      font-size: 72px;
+      font-weight: bold;
+    }
+    .instructions {
+      max-width: 700px;
+      margin: 0 auto;
+      text-align: left;
+      font-size: 18px;
+      line-height: 1.7;
+    }
+    .instructions h2 {
+      text-align: center;
+    }
+    .recall-prompt {
+      font-size: 22px;
+      margin-bottom: 16px;
+    }
+    .results-table {
+      border-collapse: collapse;
+      margin: 20px auto;
+      font-size: 16px;
+    }
+    .results-table th, .results-table td {
+      border: 1px solid #666;
+      padding: 8px 16px;
+      text-align: center;
+    }
+    .results-table th {
+      background: #f0f0f0;
+    }
+    .correct { color: #2a7d2a; font-weight: bold; }
+    .incorrect { color: #c0392b; }
+  </style>
+</head>
+<body></body>
+<script>
+  const ROWS = 3;
+  const COLS = 4;
+  const NUM_TRIALS = 5;
+  const DISPLAY_DURATION = 50;   // ms
+
+  const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+
+  function generateLetterGrid() {
+    const letters = [];
+    const used = new Set();
+    for (let r = 0; r < ROWS; r++) {
+      const row = [];
+      for (let c = 0; c < COLS; c++) {
+        let letter;
+        do {
+          letter = ALPHABET[Math.floor(Math.random() * ALPHABET.length)];
+        } while (used.has(letter));
+        used.add(letter);
+        row.push(letter);
+      }
+      letters.push(row);
+    }
+    return letters;
+  }
+
+  function gridToHTML(grid) {
+    return '<div class="letter-grid">' +
+      grid.map(row => row.join(' ')).join('<br>') +
+      '</div>';
+  }
+
+  const jsPsych = initJsPsych({
+    on_finish: function () {
+      const data = jsPsych.data.get().filter({ task: 'recall' }).values();
+      let html = '<h2>Experiment Complete</h2>';
+      html += '<p>Here are your results for each trial:</p>';
+      html += '<table class="results-table">';
+      html += '<tr><th>Trial</th><th>Displayed Grid</th><th>Your Response</th><th>Correct</th><th>Percentage</th></tr>';
+
+      data.forEach((trial, i) => {
+        const grid = trial.grid;
+        const allLetters = grid.flat();
+        const response = (trial.response_letters || '').toUpperCase().replace(/[^A-Z]/g, '');
+        const responseLetters = [...new Set(response.split(''))];
+        const correct = responseLetters.filter(l => allLetters.includes(l));
+
+        const gridStr = grid.map(row => row.join(' ')).join('<br>');
+        const responseStr = responseLetters.join(', ') || '(none)';
+
+        const pct = Math.round((correct.length / allLetters.length) * 100);
+
+        html += `<tr>
+          <td>${i + 1}</td>
+          <td style="font-family:monospace; font-size:14px;">${gridStr}</td>
+          <td>${responseStr}</td>
+          <td class="correct">${correct.length}</td>
+          <td>${pct}%</td>
+        </tr>`;
+      });
+
+      html += '</table>';
+      html += '<p style="text-align:center; margin-top:20px;">Thank you for participating!</p>';
+
+      jsPsych.getDisplayElement().innerHTML = html;
+    }
+  });
+
+  const timeline = [];
+
+  // Welcome / instructions
+  timeline.push({
+    type: jsPsychHtmlKeyboardResponse,
+    stimulus: `
+      <div class="instructions">
+        <h2>Sperling's Iconic Memory Experiment</h2>
+        <p>In this experiment you will be briefly shown a grid of <strong>${ROWS} rows &times; ${COLS} columns</strong> of random letters.</p>
+        <p>Each grid will appear for only <strong>${DISPLAY_DURATION} ms</strong> &mdash; a very brief flash.</p>
+        <p>After each flash, you will be asked to type as many letters as you can remember from the grid.</p>
+        <p>There will be <strong>${NUM_TRIALS} trials</strong> in total, with a pause between each one.</p>
+        <p style="text-align:center; margin-top:24px;"><strong>Press any key to begin.</strong></p>
+      </div>
+    `,
+    choices: 'ALL_KEYS'
+  });
+
+  // Build trials
+  for (let t = 0; t < NUM_TRIALS; t++) {
+    const grid = generateLetterGrid();
+
+    // Fixation cross
+    timeline.push({
+      type: jsPsychHtmlKeyboardResponse,
+      stimulus: '<div class="fixation">+</div>',
+      choices: 'NO_KEYS',
+      trial_duration: 1000
+    });
+
+    // Flash the letter grid
+    timeline.push({
+      type: jsPsychHtmlKeyboardResponse,
+      stimulus: gridToHTML(grid),
+      choices: 'NO_KEYS',
+      trial_duration: DISPLAY_DURATION,
+      data: { task: 'display', trial_num: t + 1, grid: grid }
+    });
+
+    // Blank screen (brief mask)
+    timeline.push({
+      type: jsPsychHtmlKeyboardResponse,
+      stimulus: '',
+      choices: 'NO_KEYS',
+      trial_duration: 1000
+    });
+
+    // Recall prompt
+    timeline.push({
+      type: jsPsychSurveyText,
+      questions: [
+        { prompt: '', columns: 30, required: false }
+      ],
+      data: {
+        task: 'recall',
+        trial_num: t + 1,
+        grid: grid
+      },
+      on_finish: function (data) {
+        const resp = data.response;
+        data.response_letters = resp ? (resp['Q0'].slice(0,12)) || '' : '';
+      }
+    });
+  }
+
+  jsPsych.run(timeline);
+</script>
+</html>

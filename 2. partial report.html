@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Sperling's Iconic Memory Experiment — Partial Report</title>
+  <script src="dist/jspsych.js"></script>
+  <script src="dist/plugin-html-keyboard-response.js"></script>
+  <script src="dist/plugin-survey-text.js"></script>
+  <link rel="stylesheet" href="dist/jspsych.css">
+  <style>
+    .letter-grid {
+      display: inline-block;
+      font-family: 'Courier New', Courier, monospace;
+      font-size: 64px;
+      font-weight: bold;
+      letter-spacing: 32px;
+      line-height: 1.6;
+      text-align: center;
+      user-select: none;
+    }
+    .fixation {
+      font-size: 72px;
+      font-weight: bold;
+    }
+    .instructions {
+      max-width: 700px;
+      margin: 0 auto;
+      text-align: left;
+      font-size: 18px;
+      line-height: 1.7;
+    }
+    .instructions h2 {
+      text-align: center;
+    }
+    .recall-prompt {
+      font-size: 22px;
+      margin-bottom: 16px;
+    }
+    .results-table {
+      border-collapse: collapse;
+      margin: 20px auto;
+      font-size: 16px;
+    }
+    .results-table th, .results-table td {
+      border: 1px solid #666;
+      padding: 8px 16px;
+      text-align: center;
+    }
+    .results-table th {
+      background: #f0f0f0;
+    }
+    .correct { color: #2a7d2a; font-weight: bold; }
+    .incorrect { color: #c0392b; }
+
+    /* Arrow cue display — mirrors the grid's 3-row vertical layout */
+    .arrow-cue {
+      display: inline-grid;
+      grid-template-columns: auto 1fr auto;
+      grid-template-rows: repeat(3, 1fr);
+      align-items: center;
+      justify-items: center;
+      font-size: 64px;
+      font-weight: bold;
+      line-height: 1.6;
+      height: calc(64px * 1.6 * 3);  /* match grid height */
+      width: 460px;
+      user-select: none;
+      color: #c0392b;
+    }
+    .arrow-cue .arrow {
+      font-size: 72px;
+    }
+    .arrow-cue .spacer {
+      visibility: hidden;
+    }
+    .cued-row-label {
+      font-size: 18px;
+      color: #888;
+      margin-top: 8px;
+    }
+  </style>
+</head>
+<body></body>
+<script>
+  const ROWS = 3;
+  const COLS = 4;
+  const NUM_TRIALS = 5;
+  const DISPLAY_DURATION = 50;    // ms
+  const CUE_DURATION = 1000;       // ms
+
+  const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+  const ROW_LABELS = ['Top', 'Middle', 'Bottom'];
+
+  function generateLetterGrid() {
+    const letters = [];
+    const used = new Set();
+    for (let r = 0; r < ROWS; r++) {
+      const row = [];
+      for (let c = 0; c < COLS; c++) {
+        let letter;
+        do {
+          letter = ALPHABET[Math.floor(Math.random() * ALPHABET.length)];
+        } while (used.has(letter));
+        used.add(letter);
+        row.push(letter);
+      }
+      letters.push(row);
+    }
+    return letters;
+  }
+
+  function gridToHTML(grid) {
+    return '<div class="letter-grid">' +
+      grid.map(row => row.join(' ')).join('<br>') +
+      '</div>';
+  }
+
+  function arrowCueHTML(cuedRow) {
+    // Build a 3-row × 3-col grid; only the cued row gets visible arrows
+    let cells = '';
+    for (let r = 0; r < ROWS; r++) {
+      if (r === cuedRow) {
+        cells += '<span class="arrow" style="grid-row:' + (r + 1) + '; grid-column:1;">\u25B6</span>';
+        cells += '<span style="grid-row:' + (r + 1) + '; grid-column:2;"></span>';
+        cells += '<span class="arrow" style="grid-row:' + (r + 1) + '; grid-column:3;">\u25C0</span>';
+      } else {
+        cells += '<span class="spacer" style="grid-row:' + (r + 1) + '; grid-column:1;">\u25B6</span>';
+        cells += '<span style="grid-row:' + (r + 1) + '; grid-column:2;"></span>';
+        cells += '<span class="spacer" style="grid-row:' + (r + 1) + '; grid-column:3;">\u25C0</span>';
+      }
+    }
+    return '<div class="arrow-cue">' + cells + '</div>';
+  }
+
+  const jsPsych = initJsPsych({
+    on_finish: function () {
+      const data = jsPsych.data.get().filter({ task: 'recall' }).values();
+      let html = '<h2>Experiment Complete — Partial Report</h2>';
+      html += '<p>Here are your results for each trial (scored on the cued row only):</p>';
+      html += '<table class="results-table">';
+      html += '<tr><th>Trial</th><th>Full Grid</th><th>Cued Row</th><th>Target Letters</th><th>Your Response</th><th>Correct</th><th>Percentage</th></tr>';
+
+      data.forEach((trial, i) => {
+        const grid = trial.grid;
+        const cuedRow = trial.cued_row;
+        const targetLetters = grid[cuedRow];
+        const response = (trial.response_letters || '').toUpperCase().replace(/[^A-Z]/g, '');
+        const responseLetters = [...new Set(response.split(''))];
+        const correct = responseLetters.filter(l => targetLetters.includes(l));
+
+        const gridStr = grid.map((row, ri) => {
+          const text = row.join(' ');
+          return ri === cuedRow
+            ? '<strong style="color:#c0392b;">' + text + '</strong>'
+            : text;
+        }).join('<br>');
+        const targetStr = targetLetters.join(', ');
+        const responseStr = responseLetters.join(', ') || '(none)';
+        const pct = Math.round((correct.length / targetLetters.length) * 100);
+
+        html += '<tr>' +
+          '<td>' + (i + 1) + '</td>' +
+          '<td style="font-family:monospace; font-size:14px;">' + gridStr + '</td>' +
+          '<td>' + ROW_LABELS[cuedRow] + '</td>' +
+          '<td style="font-family:monospace;">' + targetStr + '</td>' +
+          '<td>' + responseStr + '</td>' +
+          '<td class="correct">' + correct.length + ' / ' + targetLetters.length + '</td>' +
+          '<td>' + pct + '%</td>' +
+          '</tr>';
+      });
+
+      html += '</table>';
+      html += '<p style="text-align:center; margin-top:20px;">Thank you for participating!</p>';
+
+      jsPsych.getDisplayElement().innerHTML = html;
+    }
+  });
+
+  const timeline = [];
+
+  // Welcome / instructions
+  timeline.push({
+    type: jsPsychHtmlKeyboardResponse,
+    stimulus: `
+      <div class="instructions">
+        <h2>Sperling's Iconic Memory Experiment<br><span style="font-size:20px; color:#666;">(Partial Report Condition)</span></h2>
+        <p>In this experiment you will be briefly shown a grid of <strong>${ROWS} rows &times; ${COLS} columns</strong> of random letters.</p>
+        <p>Each grid will appear for only <strong>${DISPLAY_DURATION} ms</strong> &mdash; a very brief flash.</p>
+        <p>Immediately after the flash, two arrows <strong style="color:#c0392b;">&#9654; &#9664;</strong> will appear for half a second, pointing at one of the three rows.</p>
+        <p>Your task is to recall <strong>only the letters from the cued row</strong>.</p>
+        <p>There will be <strong>${NUM_TRIALS} trials</strong> in total, with a pause between each one.</p>
+        <p style="text-align:center; margin-top:24px;"><strong>Press any key to begin.</strong></p>
+      </div>
+    `,
+    choices: 'ALL_KEYS'
+  });
+
+  // Build trials
+  for (let t = 0; t < NUM_TRIALS; t++) {
+    const grid = generateLetterGrid();
+    const cuedRow = Math.floor(Math.random() * ROWS);
+
+    // Fixation cross
+    timeline.push({
+      type: jsPsychHtmlKeyboardResponse,
+      stimulus: '<div class="fixation">+</div>',
+      choices: 'NO_KEYS',
+      trial_duration: 1000
+    });
+
+    // Flash the letter grid
+    timeline.push({
+      type: jsPsychHtmlKeyboardResponse,
+      stimulus: gridToHTML(grid),
+      choices: 'NO_KEYS',
+      trial_duration: DISPLAY_DURATION,
+      data: { task: 'display', trial_num: t + 1, grid: grid }
+    });
+
+    // Arrow cue pointing to the target row
+    timeline.push({
+      type: jsPsychHtmlKeyboardResponse,
+      stimulus: arrowCueHTML(cuedRow),
+      choices: 'NO_KEYS',
+      trial_duration: CUE_DURATION,
+      data: { task: 'cue', trial_num: t + 1, cued_row: cuedRow }
+    });
+
+    // Blank screen (brief mask)
+    timeline.push({
+      type: jsPsychHtmlKeyboardResponse,
+      stimulus: '',
+      choices: 'NO_KEYS',
+      trial_duration: 1000
+    });
+
+    // Recall prompt — asks only for the cued row
+    timeline.push({
+      type: jsPsychSurveyText,
+      questions: [
+        { prompt: '', columns: 30, required: false }
+      ],
+      data: {
+        task: 'recall',
+        trial_num: t + 1,
+        grid: grid,
+        cued_row: cuedRow
+      },
+      on_finish: function (data) {
+        const resp = data.response;
+        data.response_letters = resp ? (resp['Q0'].slice(0,12)) || '' : '';
+      }
+    });
+  }
+
+  jsPsych.run(timeline);
+</script>
+</html>
