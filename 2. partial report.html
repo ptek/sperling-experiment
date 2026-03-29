@@ -183,13 +183,13 @@
     type: jsPsychHtmlKeyboardResponse,
     stimulus: `
       <div class="instructions">
-        <h2>Sperling's Iconic Memory Experiment<br><span style="font-size:20px; color:#666;">(Partial Report Condition)</span></h2>
-        <p>In this experiment you will be briefly shown a grid of <strong>${ROWS} rows &times; ${COLS} columns</strong> of random letters.</p>
-        <p>Each grid will appear for only <strong>${DISPLAY_DURATION} ms</strong> &mdash; a very brief flash.</p>
-        <p>Immediately after the flash, two arrows <strong style="color:#c0392b;">&#9654; &#9664;</strong> will appear for half a second, pointing at one of the three rows.</p>
-        <p>Your task is to recall <strong>only the letters from the cued row</strong>.</p>
-        <p>There will be <strong>${NUM_TRIALS} trials</strong> in total, with a pause between each one.</p>
-        <p style="text-align:center; margin-top:24px;"><strong>Press any key to begin.</strong></p>
+        <h2>Eksperyment Sperlinga<br><span style="font-size:20px; color:#666;">(Raport częściowy)</span></h2>
+        <p>W tym eksperymencie zostanie Ci krótko pokazana siatka losowych liter: <br\><strong>${ROWS} wierszy &times; ${COLS} kolumn</strong>.</p>
+        <p>Każda siatka pojawi się na ekranie tylko na <strong>${DISPLAY_DURATION} ms</strong>.</p>
+        <p>Zaraz po błysku na pół sekundy pojawią się dwie strzałki <strong style="color:#c0392b;">&#9654; &#9664;</strong>, wskazujące na jeden z trzech wierszy.</p>
+        <p>Po każdym pokazie, wpisz jak najwięcej liter, jakie przypomniesz sobie <strong>ze wskazanego wiersza</strong> jako odpowiedź.</p>
+        <p>Łącznie będzie <strong>${NUM_TRIALS} prób</strong>, z przerwą między każdą z nich.</p>
+        <p style="text-align:center; margin-top:24px;"><strong>Naciśnij dowolny klawisz, aby rozpocząć.</strong></p>
       </div>
     `,
     choices: 'ALL_KEYS'
@@ -231,7 +231,7 @@
       type: jsPsychHtmlKeyboardResponse,
       stimulus: '',
       choices: 'NO_KEYS',
-      trial_duration: 1000
+      trial_duration: 200
     });
 
     // Recall prompt — asks only for the cued row
@@ -248,7 +248,7 @@
       },
       on_finish: function (data) {
         const resp = data.response;
-        data.response_letters = resp ? (resp['Q0'].slice(0,12)) || '' : '';
+        data.response_letters = resp ? (resp['Q0'].slice(0,4)) || '' : '';
       }
     });
   }
